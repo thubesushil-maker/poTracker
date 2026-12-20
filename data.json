@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-20T11:59:30.120Z",
+ "saved": "2026-12-20T12:00:03.041Z",
  "st": {
   "0": "Laser",
   "1": "Laser",
@@ -239,17 +239,6 @@
    "tx": "RACKING MECHANISM NTPC 3140C W/O-ES W-CL",
    "qty": 1,
    "pr": 8860,
-   "job": "",
-   "pd": "2026-12-20",
-   "dl": ""
-  },
-  {
-   "id": "1797764388140_2_6izi",
-   "po": "5191714079",
-   "mat": "1VYN401850-699A",
-   "tx": "Push Rod2 close blockVD4-HKK/HCA Rotary",
-   "qty": 1,
-   "pr": 425,
    "job": "",
    "pd": "2026-12-20",
    "dl": ""
