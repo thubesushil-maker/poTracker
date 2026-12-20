@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PO Tracker</title>
+<meta name="description" content="PO tracking tool: status, dispatch qty, balance, monthly progress, Excel import and export.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8B%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6b7380;--bd:#dde1e7;--ac:#2456d6;--bad:#c62828;--ok:#1b7f3b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--card:#1d2128;--tx:#e8ebf0;--mut:#8f98a6;--bd:#2d333d;--ac:#6b93ff;--bad:#ff6b6b;--ok:#4cc26f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171c;--card:#1d2128;--tx:#e8ebf0;--mut:#8f98a6;--bd:#2d333d;--ac:#6b93ff;--bad:#ff6b6b;--ok:#4cc26f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;padding:12px}
+h1{font-size:18px;margin:0 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+.c b{display:block;font-size:20px}.c span{color:var(--mut);font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+input,select,button,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:6px 8px}
+button{cursor:pointer}.bar input{flex:1;min-width:140px}
+.w{overflow-x:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:1300px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;font-size:12px;color:var(--mut)}
+td.n{text-align:right;white-space:nowrap}.od{color:var(--bad);font-weight:600}
+tr.done td{opacity:.55}tr.sc td{opacity:.55;text-decoration:line-through}
+.m{color:var(--mut);font-size:12px}.nt{width:150px;min-width:120px}.dq{width:70px}.cr{display:flex;align-items:center;gap:8px;margin:6px 0}.cl{width:76px;font-size:12px;color:var(--mut)}.cbar{flex:1;display:flex;height:18px;background:var(--bd);border-radius:4px;overflow:hidden;min-width:80px}.cbar i{display:block;height:100%}.cv{min-width:170px;font-size:12px;text-align:right}.lg{font-size:12px;color:var(--mut);margin-top:6px}#im:empty{display:none}#im{font-weight:600}.lg s{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;text-decoration:none}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
+<h1>📋 PO Tracker</h1>
+<div class="cards" id="cards"></div>
+<div class="bar">
+<input id="q" placeholder="Search PO / material / description">
+<select id="fp"></select><select id="fj"></select><select id="fs"></select>
+<label class="m" style="align-self:center"><input type="checkbox" id="fo"> Overdue only</label>
+<button id="add">+ Add PO</button><button id="imp">Import Excel</button><input type="file" id="imf" accept=".xlsx,.xls,.csv" hidden><button id="tpl">Excel template</button><button id="ex">Export CSV</button><button id="exx">Export Excel</button><button id="gh">GitHub sync</button><span id="sy" class="m" style="align-self:center"></span>
+</div>
+<div class="c" id="gp" hidden style="margin-bottom:10px"><b style="font-size:15px">GitHub sync (data is saved in a file in your repo)</b>
+<div class="bar" style="margin-top:8px"><label class="m">Owner <input id="gho" placeholder="username or org"></label><label class="m">Repo <input id="ghr" placeholder="repo name"></label><label class="m">Branch <input id="ghb" value="main"></label><label class="m">File <input id="ghp" value="data.json"></label></div>
+<div class="bar"><label class="m" style="flex:3">Token <input id="ght" type="password" placeholder="github_pat_... (Contents: Read and write on this repo)" autocomplete="off" style="width:100%"></label></div>
+<div class="m">The token is stored only in this browser. Leave it empty for view only (loads data, never saves). Do not use a token on a shared computer.</div>
+<div class="bar" style="margin-top:8px"><button id="ghl">Save and load from GitHub</button><button id="ghu">Save and upload this browser's data</button><button id="ghx">Disconnect</button><button id="ghc">Close</button><span class="m" id="ghm"></span></div></div>
+<details class="c" id="chp" open style="margin-bottom:10px"><summary><b>Monthly progress</b> <span class="m">(by PO month, follows the filters below)</span></summary>
+<div class="bar" style="margin-top:8px"><select id="chm"><option value="q">Quantity</option><option value="v">Value (₹)</option></select></div>
+<div id="chs" class="m"></div><div id="chb"></div></details>
+<div class="c" id="ap" hidden style="margin-bottom:10px"><b style="font-size:15px">Add / update PO (paste Excel rows)</b>
+<div class="bar" style="margin-top:8px"><input id="apo" placeholder="PO number (only if pasted rows have no PO)"><label class="m">PO date <input type="date" id="apd"></label><label class="m">Delivery date <input type="date" id="adl"></label><input id="ajob" placeholder="Tracking no. / Job (e.g. RAL 7035)"></div>
+<div class="m">Copy the rows in Excel and paste here. Full rows (Sr. NO, PO, Material, Text, Qty, Price, PO date, Job) work directly, so the fields above can stay empty. New lines are added, and lines already in the tracker (same PO and material) are updated with the new qty, price, date or job. If you paste only Material, Description, Qty, Unit rate, fill the PO no. and date above.</div>
+<textarea id="alines" rows="6" style="width:100%;box-sizing:border-box;margin-top:6px" placeholder="1 | 5191782444 | 1VYN401801-AEV | Support Tray 64 pin socket 3150A assly | 7 | 1.00 | 03.12.2026 | RAL 7035"></textarea>
+<div class="bar" style="margin-top:8px"><button id="asv">Save PO</button><button id="acn">Cancel</button><span class="m" id="amsg"></span></div></div>
+<div class="c" id="ep" hidden style="margin-bottom:10px"><b style="font-size:15px">Edit PO line</b>
+<div class="bar" style="margin-top:8px"><label class="m">PO no. <input id="epo"></label><label class="m">Material <input id="emat"></label><label class="m">Qty <input id="eqty" type="number" step="any"></label><label class="m">Unit rate <input id="epr" type="number" step="any"></label></div>
+<div class="bar"><label class="m" style="flex:2">Description <input id="etx" style="width:100%"></label><label class="m">PO date <input type="date" id="epd"></label><label class="m">Delivery <input type="date" id="edl"></label><label class="m">Job <input id="ejob"></label></div>
+<label class="m"><input type="checkbox" id="eall"> Apply PO no., PO date, Delivery and Job to all lines of this PO</label>
+<div class="bar" style="margin-top:8px"><button id="esv">Save changes</button><button id="ecn">Cancel</button><button id="edl2">Delete line</button><span class="m" id="emsg"></span></div></div>
+<div class="w"><table><thead><tr id="h"></tr></thead><tbody id="b"></tbody></table></div>
+<p class="m" id="im"></p><p class="m" id="ft"></p>
+<script>
+(function(){
+const KEYS=['st','x','dl','nt','dq','ed','del'];
+let GH=null,sha=null,dirty=false,busy=false,canPush=false,timer=null,SYNCING=false,again=false;
+try{GH=JSON.parse(localStorage.getItem('po_gh')||'null')}catch(e){}
+const $=id=>document.getElementById(id);
+const say=(t,bad)=>{const e=$('sy');if(e){e.textContent=t;e.style.color=bad?'var(--bad)':''}};
+const api=()=>'https://api.github.com/repos/'+encodeURIComponent(GH.o)+'/'+encodeURIComponent(GH.r)+'/contents/'+GH.p.split('/').map(encodeURIComponent).join('/');
+const hdr=()=>{const h={Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};if(GH.t)h.Authorization='Bearer '+GH.t;return h};
+const b64=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const bundle=()=>{const o={v:1,saved:new Date().toISOString()};KEYS.forEach(k=>{try{const v=localStorage.getItem('po_'+k);if(v!==null)o[k]=JSON.parse(v)}catch(e){}});return o};
+function apply(o){SYNCING=true;try{KEYS.forEach(k=>{if(o[k]!==undefined)localStorage.setItem('po_'+k,JSON.stringify(o[k]));else localStorage.removeItem('po_'+k)})}finally{SYNCING=false}}
+const _si=Storage.prototype.setItem;
+Storage.prototype.setItem=function(k,v){_si.call(this,k,v);if(!SYNCING&&/^po_(st|x|dl|nt|dq|ed|del)$/.test(k))sched()};
+async function get(){const u=api()+'?ref='+encodeURIComponent(GH.b)+'&t='+Date.now();const c=new AbortController(),to=setTimeout(()=>c.abort(),8000);try{return await fetch(u,{headers:hdr(),cache:'no-store',signal:c.signal})}finally{clearTimeout(to)}}
+async function pull(){
+ if(!GH){say('Local only (not synced). Use GitHub sync to save data in your repo.');return}
+ say('Loading from GitHub...');
+ try{
+  const r=await get();
+  if(r.status===404){sha=null;canPush=!!GH.t;say(GH.t?'Connected. data file not found yet, it is created on your first change.':'Data file not found (view only).',!GH.t);return}
+  if(!r.ok){canPush=false;say('GitHub error '+r.status+(r.status===401?' (token rejected)':r.status===403?' (no access or rate limit)':'')+'. Using the local copy, NOT saving.',true);return}
+  const j=await r.json();
+  if(!j.content){canPush=false;say('Data file is empty or too large. NOT saving.',true);return}
+  apply(JSON.parse(unb64(j.content)));sha=j.sha;canPush=!!GH.t;
+  say(GH.t?'Loaded from GitHub. Changes save automatically.':'View only: loaded from GitHub, changes are not saved.',!GH.t);
+ }catch(e){canPush=false;say('Could not reach GitHub ('+(e.name==='AbortError'?'timeout':e.message)+'). Using the local copy, NOT saving. Reload to retry.',true)}
+}
+function sched(){
+ if(!GH)return;
+ if(!GH.t){say('View only: changes are NOT saved to GitHub. Add a token in GitHub sync.',true);return}
+ if(!canPush){say('Not connected to GitHub: changes stay in this browser only. Reload to retry.',true);return}
+ dirty=true;say('Unsaved changes...');clearTimeout(timer);timer=setTimeout(push,1500)}
+async function push(){
+ if(busy){again=true;return}
+ if(!canPush)return;
+ busy=true;dirty=false;say('Saving...');
+ try{
+  for(let n=0;n<2;n++){
+   const body={message:'Update PO tracker data',content:b64(JSON.stringify(bundle(),null,1)),branch:GH.b};if(sha)body.sha=sha;
+   const r=await fetch(api(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},hdr()),body:JSON.stringify(body)});
+   if(r.ok){const j=await r.json();sha=j.content.sha;say('Saved to GitHub at '+new Date().toLocaleTimeString());break}
+   if((r.status===409||r.status===422)&&n===0){const g=await get();if(g.ok)sha=(await g.json()).sha;else if(g.status===404)sha=null;continue}
+   throw new Error('GitHub '+r.status+(r.status===401||r.status===403||r.status===404?' (token has no write access to this repo)':''));
+  }
+ }catch(e){dirty=true;say('Save failed: '+e.message+'. Will retry on the next change.',true)}
+ busy=false;if(again){again=false;sched()}
+}
+window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',async()=>{
+ if(document.visibilityState!=='visible'||!GH||!sha||dirty||busy)return;
+ const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
+ try{const r=await get();if(r.ok){const j=await r.json();if(j.sha!==sha&&j.content){apply(JSON.parse(unb64(j.content)));location.reload()}}}catch(e){}});
+function ui(){
+ const g=$('gp'),m=t=>{$('ghm').textContent=t};
+ $('gh').onclick=()=>{g.hidden=!g.hidden;if(!g.hidden&&GH){$('gho').value=GH.o;$('ghr').value=GH.r;$('ghb').value=GH.b;$('ghp').value=GH.p;$('ght').value=GH.t||''}};
+ $('ghc').onclick=()=>{g.hidden=true};
+ const read=()=>{const o=$('gho').value.trim(),r=$('ghr').value.trim();if(!o||!r){m('Owner and repo are required.');return null}return{o,r,b:$('ghb').value.trim()||'main',p:$('ghp').value.trim()||'data.json',t:$('ght').value.trim()}};
+ $('ghl').onclick=async()=>{const c=read();if(!c)return;GH=c;localStorage.setItem('po_gh',JSON.stringify(c));m('Connecting...');await pull();
+  if(sha){location.reload()}else m(canPush?'Connected, but there is no data file in the repo yet. Use "Save and upload this browser\'s data".':'Could not load data. See the message at the top.')};
+ $('ghu').onclick=async()=>{const c=read();if(!c)return;if(!c.t){m('A token is needed to upload.');return}
+  GH=c;localStorage.setItem('po_gh',JSON.stringify(c));m('Checking...');
+  try{const r=await get();
+   if(r.ok){if(!confirm('This replaces the data file in GitHub with the data from THIS browser. Continue?'))return;sha=(await r.json()).sha}
+   else if(r.status===404)sha=null;
+   else{m('GitHub error '+r.status+(r.status===401?' (token rejected)':''));return}
+   canPush=true;await push();m('Uploaded.')}catch(e){m('Failed: '+e.message)}};
+ $('ghx').onclick=()=>{localStorage.removeItem('po_gh');GH=null;sha=null;canPush=false;dirty=false;say('Disconnected. Data stays in this browser only.');m('')};
+}
+ui();
+window.__ready=pull();
+})();
+</script>
+<script>
+(async()=>{await window.__ready;
+const _n=new Date(),TODAY=new Date(_n.getFullYear(),_n.getMonth(),_n.getDate());
+const todayStr=()=>_n.getFullYear()+'-'+String(_n.getMonth()+1).padStart(2,'0')+'-'+String(_n.getDate()).padStart(2,'0');
+const DL={782444:'2026-12-30'};
+const D={782444:'03-12',773664:'29-10',774101:'30-10',776253:'06-11',779853:'24-11',779965:'25-11',782112:'02-12',782436:'03-12',782596:'04-12',783206:'07-12',775249:'04-11',775884:'05-11',776248:'06-11',768316:'07-10',776254:'06-11',777963:'18-11',778633:'20-11',780523:'26-11',783662:'08-12',783709:'08-12',783736:'08-12',785035:'14-12',785456:'15-12',782794:'04-12',781843:'02-12',775113:'04-11',775261:'04-11',781441:'01-12',781520:'01-12',781415:'01-12',781487:'01-12',768633:'08-10',785698:'16-12',785707:'16-12',785641:'16-12',784687:'11-12'};
+const R=`782444|1VYN401801-AEV|Support Tray 64 pin socket 3150A assly|7|1948.9|RAL 7035
+782444|1VYN401850-744|Support tray connection link 3150A|10|68.7|RAL 7035
+773664|YN1V307101-AGH|COMPLETE DOOR ASSEMBLY|2|15202.4|ELECTRO S
+774101|YN1V307101-AGJ|CB DOOR ASSLY. COMPLETE Kirloskar 1010|2|16295.58|RAL 7032
+774101|YN1V307101-AGL|CB DOOR ASSLY. COMPLETE Kirloskar 840|3|15417.42|RAL 7032
+774101|YN1V307104-AAK|FAN MTG. FRAME ASSY [VHE-950]|1|2305.1|RAL 7032
+774101|YN1V307104-AAK|FAN MTG. FRAME ASSY [VHE-950]|1|2305.1|RAL 7032
+774101|YN1V408402-731|TOP COVER BEHIND MB [VHE-950] R&S|2|1223.9|RAL 7032
+774101|YN1V408602-640|Slot Cover For Frame 11kV Cradle|30|11.5|RAL 7032
+776253|YN1V307104-PY|Top Channel Welding for 3150A HKK|7|1332|RAL 7035
+779853|YN1V407402-360|Surge Arrestor Mtg. Channel for HCA/HPA|7|533.3|RAL 7035
+779965|YN1V307101-AEM|R.EXT ASSY VHA 22kV(500DX1150WX2476Hmm)|1|1|691OF IS 5
+779965|YN1V407104-GVC|PT MOUNTING CHANNEL TOP|1|1|691OF IS 5
+779965|YN1V407104-HQE|CHANNEL SUPPORT BRACKET|6|1|691OF IS 5
+779965|YN1V408302-524|L BRACKET FR BARRIER MOUNTING|100|84|691OF IS 5
+779965|YN1V408502-128|INSULATOR MOUNTING CHANNEL 1150 mm|2|1|691OF IS 5
+779965|YN1V408502-529|BLANKING PLATE 730x400mm|1|1|691OF IS 5
+779965|YN1V408502-781|COVERING SHEET 1500 X 600MM|1|1|691OF IS 5
+779965|YN1V408502-849|PT,SA,INSULATOR MOUNTING CHANNEL 22KV|6|1|691OF IS 5
+779965|YN1V408602-372|LH & RH COVERING SHEET 1150MM Panel|2|1|691OF IS 5
+779965|YN1V408602-373|TOP COVERING SHEET 1150MM Panel|1|1|691OF IS 5
+782112|SCB1000047P0001|INTERLOCKING SCOTCH|30|57.6|PLATING
+782436|YN1V407402-360|Surge Arrestor Mtg. Channel for HCA/HPA|4|533.3|RAL 7035
+782436|YN1V408302-023|Surge Arrester channel extension bracket|8|72.9|PLATING
+782596|IN21840001-AS|LOCATING DEVICE ASSLY|4|1|EASTERN TR
+782596|YN1V407103-JBJ1|FAB. KIT VD4-VOLTAS|4|1|EASTERN TR
+783206|YN1V307101-TE|CB DOOR PLATE ASSLY.-420X420|1|2562|PARADEEP
+783206|YN1V407103-GUC6|Door Mod. Kit VD4-VOLTAS (ITC) UNI. RACK|4|1|PARADEEP
+783206|YN1V407103-GVE1|VD4 - NGEF FABRICATION KIT, MANJU|2|1|PARADEEP
+783206|YN1V408502-001|Traverse Holding Bracket LH/RH|8|1|PARADEEP
+783206|YN1V408502-002|Traverse Holding bracket L Support|16|1|PARADEEP
+775249|1VYN401801-ZP|BOM Support bracket assembly LHS -2000A|15|1105.2|PLATING
+775249|1VYN401801-ZR|BOM Support bracket assembly RHS -2000A|15|1105.2|PLATING
+776248|1VCR000354F0001|PLATE ( EL MECH.)|6|16|PLATING
+776253|YN1V400204-YFU|CABLE MTG. CHANNEL, VHE800-2.781 kg|2|651.3|RAL 7035
+776253|1VYN301850-244|Top Completion Cover 3150A|2|493.6|RAL 7035
+768316|YN1V407105-NL|PT TROLLY ASSY. FOR 33kV CRADLE SOL.|1|1|RAL 7035
+776254|1VYN402201-F|RACKING MECH>=1600A & ABOVE,W/O EARTH SW|2|9958|LOOSE
+776254|1VYN402201-F|RACKING MECH>=1600A & ABOVE,W/O EARTH SW|3|9958|LOOSE
+776254|1VYN402201-C|RACKING MECH<=1200A,WITH E/S VHA12 CUB|2|9707|LOOSE
+777963|1VYN301850-240|BRACKET|69|73.4|MOTORIZED
+777963|1VCR007488F0001|LOCK PLATE|200|61.2|MOTORIZED
+778633|1VYN401850-1039|Insulator Mounting Channel|2|600.3|LOOSE
+778633|1VYN401850-1249|VDI Mounting Channel|2|565.5|LOOSE
+779853|IN21740001-104|BKT. FOR RESISTOR MTG.|100|24.6|PLATING
+779853|1VYN401801-KT|Close Lever Assembly|40|226|LOOSE
+779853|1VYN401850-286|Close bracket for Racking|160|241|LOOSE
+779853|1VYN401850-315|MAIN GUIDE|135|245.1|LOOSE
+779853|1VYN401850-317|TRIPPING PIN GUIDE|101|23.5|LOOSE
+779853|IN54450188-2|BRACKET (HPA CF)|8|211.02|LOOSE
+779853|IN54450188-3|BRACKET (HPA CF)|8|211.04|LOOSE
+779853|YN1V403120-371|Bracket for door interlock|100|110.5|LOOSE
+779853|1VYN401801-HX|GUIDE BRACKET ASSY.|100|109|LOOSE
+779853|1VYN401801-US|BOM for FLAT Wheel RACK LHS|25|827.1|LOOSE
+779853|1VYN401801-UW|BOM for Flat Wheel RACK RHS|25|827.1|LOOSE
+779853|1VYN401850-772|CB Fixing Plate with Truck LHS|4|138.2|LOOSE
+779853|1VYN401850-773|CB Fixing Plate with Truck RHS|4|138.2|LOOSE
+779853|1VYN401801-ALE|Shutter Operating Assembly BOM|8|351.7|LOOSE
+779853|1VYN401801-KR|Mounting Plate Assembly|133|355.41|LOOSE
+779853|1VYN401850-938|Bottom Cover for Common Truck|8|163.2|LOOSE
+780523|1VYN402201-E|RACKING MECH<=1200A W/O E/S VHA12 CUB|3|9627|LOOSE
+782436|YN1V403120-371|Bracket for door interlock|100|110.5|LOOSE
+782436|YN1V407702-615|STIFFNER -RHS|8|133.17|LOOSE
+782436|YN1V407902-920|STIFFNER LHS|8|132.52|LOOSE
+782436|1VYN401801-HC|BOM for Top Channel Assly Upto 1600 A|8|665.93|LOOSE
+782436|1VYN401801-HG|BOM FRONT COVER (WITH led) WELDED NUT|8|375.87|LOOSE
+782436|1VYN401850-077|BRACKET FOR -VD4 HKK RETROFIT|8|59.18|LOOSE
+782436|1VYN401850-767|Top Channel for 615mm Width|8|470.9|LOOSE
+782436|1VYN402250-183|FRAME FOR WINDOW|6|350|LOOSE
+782436|IN21262251-286A|SLEEVE NUT M10|8|30|LOOSE
+782436|YN1V407104-EXZ|LINK ASSLY.|8|214.5|LOOSE
+782436|1VYN300950-094|Bracket : VD4 (bend)|50|164.9|LOOSE
+782436|IN54450188-2|BRACKET (HPA CF)|8|211.02|LOOSE
+782436|IN54450188-3|BRACKET (HPA CF)|8|211.04|LOOSE
+783662|1VYN301850-283|Link 1 for Lotto Lock|65|69|MRPL
+783662|1VYN301850-284|Link 2 for Lotto Lock|65|78|MRPL
+783662|1VYN402201-AH|BRACKET(FE/ZN12)|13|109|MRPL
+783662|1VYN402201-AK|BRACKET(FE/ZN12)|13|109|MRPL
+783662|1VYN402201-E|RACKING MECH<=1200A W/O E/S VHA12 CUB|60|9627|MRPL
+783662|1VYN402201-F|RACKING MECH>=1600A & ABOVE,W/O EARTH SW|2|9958|MRPL
+783662|1VYN402250-059|BRACKET|13|176.6|MRPL
+783662|1VYN402250-060|.COVER|13|468|MRPL
+783662|IN52840037-5|BRACKET|39|40.9|MRPL
+783662|1VYN402201-F|RACKING MECH>=1600A & ABOVE,W/O EARTH SW|10|9958|MRPL
+783709|1VYN401850-1158|Castle Lock Locking Bracket|141|81.2|FOC
+783736|1VYN401850-1100|Shim 2 for Wheel Rack Assy.|400|22.9|
+783736|YN1V408202-644|LEVER FOR HPA:VD4|160|21|
+785035|1VYN401801-AHR|Barrier Support Channel Assembly BOM|13|431.1|
+785035|1VYN401801-AMN|Front Cover with Weld Nut|8|507.9|
+785035|1VYN401801-ARV|BOM for Test service bracket Assembly|7|89|
+785035|IN54450188-2|BRACKET (HPA CF)|1|211.02|
+785035|IN54450188-3|BRACKET (HPA CF)|1|211.04|
+785035|YN1V400204-YFU|CABLE MTG. CHANNEL, VHE800-2.781 kg|8|651.3|
+785035|YN1V408302-395|Stiffener - RHS for HKK VD4 2500A|1|144.98|
+785035|YN1V408302-396|Stiffener - LHS for HKK VD4 2500A|1|139.89|
+785035|1VYN401850-070|FRONT COVER FOR -VD4 HKKRETROFIT Upto 1|9|194.08|
+785035|1VYN401801-HG|BOM FRONT COVER (WITH led) WELDED NUT|1|375.87|
+785035|YN1V407104-EXZ|LINK ASSLY.|1|214.5|
+785035|1VYN401850-077|BRACKET FOR -VD4 HKK RETROFIT|1|59.18|
+785035|1VYN401850-099|PUSH ROD TOP FOR EMER TRIP|1|100|
+785035|YN1V408302-196|FRONT TOP COVER|2|424.95|
+782794|1VYN301850-142|Guide Rail Left|5|370.3|
+782794|1VYN301850-143|Guide Rail Right|5|374.6|
+782794|1VYN401801-APN|Channel Left Weld Assembly BOM|5|1510.2|
+782794|1VYN401801-APP|Channel Right Weld Assembly BOM|5|1481.1|
+782794|1VYN301850-222|Top Support Plate|5|465.9|
+782794|1VYN301850-228|L support for Bushing Mounting Plate|5|200.1|
+782794|1VYN401801-ACW|Side Sheet Left - Welding Assembly(40kA)|5|1314.1|
+782794|1VYN401801-ACY|Side Sheet Right-Welding Assembly (40kA)|5|1314.1|
+782794|1VYN401801-ACP|Side Sheet Left - Welding Assembly (40kA|5|1350.7|
+782794|1VYN401801-ACS|Side Sheet Right- Welding Assembly (40kA|5|1350.7|
+781843|YN1V303122-125|TOP COVER FOR ALAN MAKE|2|829.5|
+781843|YN1V307320-ALU|BLANKING PLATE WA 1|2|587.1|
+781843|YN1V307320-ALV|BLANKING PLATE WA 2|1|820|
+781843|YN1V307320-ALW|BLANKING PLATE WA 3|2|657.7|
+775113|YN1V303122-632|SIDE PLATE(FOR 1010MM KIRLOSKAR pANEL)|2|740.1|
+775113|YN1V303122-633|SIDE PLATE(FOR 1010MM KIRLOSKAR pANEL)|4|665|
+775113|YN1V303122-634|SIDE PLATE(FOR 840MM KIRLOSKAR pANEL)|8|327.8|
+775113|YN1V306102-ALZ|PT MTG CHANNEL(1010mm)|1|1990.4|
+775113|YN1V306102-AMA|CT MTG CHANNEL(1010mm)|2|1797.7|
+775113|YN1V306102-AMB|PT MTG CHANNEL(840mm)|1|1714.1|
+775113|YN1V306102-AMC|CT MTG CHANNEL(840mm)|3|1714.1|
+775113|YN1V408110-640|bracket|15|67.3|
+775261|YN1V307104-AED|CT CHANNEL WELD ASSEMBLY|7|2981.9|
+775261|YN1V307104-AEE|WELD ASSEMBLY PT CHANNEL|2|2981.9|
+781441|YN1V408110-640|bracket|14|67.3|
+781441|YN1V409110-205|Inner Plate Support Bkt|320|100.5|
+781520|1VYN402301-LD|CHANNEL ASSY|4|1|
+781520|1VYN402301-MD|CHANNEL FOR REAR EXTN.700 MM|4|1|
+781520|1VYN452205-PK|CABLE MTG.CHANNEL ASSY.-VHA36 CUB.(B/O)|2|1|
+781520|YN1V306102-ALS|CT CHANNEL(700mm EXTENSION)|2|1|
+781520|YN1V400502-169|CHANNEL 36KV VHA-CRCA-2.11 kg|6|1|
+781520|YN1V406102-ACA|CT CHANNEL|2|1|
+781520|IN21720001-94|COVER PLATE( 530 * 130 * 3 mm )|4|1|
+781415|IN52840082-1|PLATE|114|15|
+781487|YN1V306102-AMD|FIXED PT CHANNEL WELDING|4|1|
+781487|YN1V306102-AMD|FIXED PT CHANNEL WELDING|1|1|
+768633|1VYN434050-653|Support (Steel Flat- 20x8), L=160mm|6|1|
+785698|IN21750003-AGC|PLATE ASSY.-VHA-12S(B/O)|1|757.1|
+785698|YN1V303120-923|SPACE HEATER MOUNTING BRACKET|62|74.6|
+785698|YN1V303120-924|THERMOSTAT MOUNTING BRAKET|62|69.5|
+785698|YN1V400204-XTA|CHL ASLY (pr1621typ11d/e) (REV A)3.504KG|1|1033.66|
+785698|YN1V452250-005|BRACKET(B/O) Wt-0.07Kg|8|28.8|
+785698|IN52840082-1|PLATE|100|15|
+785698|IN21740001-74|BRACKET|62|25.1|
+785707|1VYN334050-141|CT Mounting Plate Matl:GI Wt :12.2 kg|2|1|
+784687|1VYN402201-AP|TOP COVER PLATE ASSLY|280|1`.split('\n').map((l,i)=>{const p=l.split('|'),d=D[p[0]].split('-');return{i,po:'5191'+p[0],mat:p[1],tx:p[2],qty:+p[3],pr:+p[4],job:p[5]||'',dl0:DL[p[0]]||'',dt:new Date(2026,d[1]-1,+d[0]),ds:D[p[0]]+'-2026'}});
+const ST=['Pending','Laser','Bending','Welding','In Production','Powder Coating','FeZn12','Ready','Dispatched','Short Close'];
+let X=[];try{X=JSON.parse(localStorage.getItem('po_x')||'[]')}catch(e){}
+let DLS={};try{DLS=JSON.parse(localStorage.getItem('po_dl')||'{}')}catch(e){}
+function mk(x){const d=x.pd.split('-');return{i:'x'+x.id,x:1,po:x.po,mat:x.mat,tx:x.tx,qty:x.qty,pr:x.pr,job:x.job||'',dl0:x.dl||'',dt:new Date(+d[0],d[1]-1,+d[2]),ds:d[2]+'-'+d[1]+'-'+d[0]}}
+X.forEach(x=>R.push(mk(x)));
+const dlOf=r=>DLS[r.i]!==undefined?DLS[r.i]:r.dl0;
+let S={};try{S=JSON.parse(localStorage.getItem('po_st')||'{}')}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem('po_st',JSON.stringify(S))}catch(e){}};
+const stOf=r=>S[r.i]||'Pending';
+const od=r=>{const v=dlOf(r);return !!v&&new Date(v+'T00:00:00')<TODAY&&stOf(r)!=='Dispatched'&&stOf(r)!=='Short Close'};
+const fill=(el,all,vals)=>el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option>${v}</option>`).join('');
+const uniq=k=>[...new Set(R.map(r=>r[k]))].filter(Boolean).sort();
+fill($('fs'),'All status',ST);
+function refill(){const a=$('fp').value,b=$('fj').value;fill($('fp'),'All POs',uniq('po'));fill($('fj'),'All jobs',uniq('job'));$('fp').value=a;$('fj').value=b}refill();
+const COLS=[['po','PO'],['mat','Material'],['tx','Description'],['qty','Qty'],['dq','Disp. qty'],['bal','Balance'],['pr','Price'],['dt','PO date'],['dl','Delivery'],['job','Job'],['st','Status'],['note','Note']];
+let sk='dt',sd=1;
+$('h').innerHTML=COLS.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('');
+$('h').onclick=e=>{const k=e.target.dataset.k;if(!k)return;sd=sk===k?-sd:1;sk=k;draw()};
+function draw(){
+ const q=$('q').value.toLowerCase(),fp=$('fp').value,fj=$('fj').value,fs=$('fs').value,fo=$('fo').checked;
+ let L=R.filter(r=>(!q||(r.po+r.mat+r.tx+r.job+(NT[r.i]||'')).toLowerCase().includes(q))&&(!fp||r.po===fp)&&(!fj||r.job===fj)&&(!fs||stOf(r)===fs)&&(!fo||od(r)));
+ const g=r=>sk==='st'?stOf(r):sk==='dl'?dlOf(r):sk==='dq'?dq(r):sk==='bal'?bal(r):sk==='note'?(NT[r.i]||''):r[sk];
+ L.sort((a,b)=>{const x=g(a),y=g(b);return (x>y?1:x<y?-1:0)*sd});
+ VIS=L;drawChart();$('ex').textContent='Export CSV ('+L.length+')';$('exx').textContent='Export Excel ('+L.length+')';$('b').innerHTML=L.map(r=>{const s=stOf(r);return`<tr class="${s==='Dispatched'?'done':s==='Short Close'?'sc':''}"><td><button data-ed="${r.i}" title="Edit PO line">✎</button> ${esc(r.po)}</td><td>${esc(r.mat)}</td><td>${esc(r.tx)}</td><td class="n">${r.qty}</td><td><input class="dq" type="number" min="0" step="any" data-dq="${r.i}" value="${dq(r)||''}" placeholder="0"></td><td class="n"><b>${bal(r)}</b></td><td class="n">${r.pr>1?r.pr.toLocaleString('en-IN'):'—'}</td><td>${r.ds}</td><td class="${od(r)?'od':''}"><input type="date" data-dl="${r.i}" value="${dlOf(r)}">${od(r)?'<br>overdue':''}</td><td>${esc(r.job)||'—'}</td><td><select data-i="${r.i}">${ST.map(x=>`<option${x===s?' selected':''}>${x}</option>`).join('')}</select>${r.x?` <button data-del="${r.i}">✕</button>`:''}</td><td><input class="nt" data-nt="${r.i}" value="${esc(NT[r.i]||'')}" placeholder="Note" maxlength="120"></td></tr>`}).join('');
+ const c=ST.map(s=>R.filter(r=>stOf(r)===s).length),o=R.filter(od).length;
+ $('cards').innerHTML=`<div class="c"><b>${R.length}</b><span>Total lines</span></div>`+ST.map((s,i)=>`<div class="c"><b>${c[i]}</b><span>${s}</span></div>`).join('')+`<div class="c"><b class="${o?'od':''}">${o}</b><span>Overdue</span></div>`+`<div class="c"><b>${R.filter(r=>stOf(r)!=='Short Close').reduce((a,r)=>a+Math.max(0,bal(r)),0)}</b><span>Balance qty</span></div>`;
+ $('ft').textContent=`Showing ${L.length} of ${R.length} lines. Price "—" means price not entered in PO. Status is saved in this browser. Overdue = delivery date passed (compared with today) and not Dispatched; set the delivery date in the Delivery column.`;
+}
+$('b').onchange=e=>{const t=e.target,i=t.dataset.i;if(i!=null){S[i]=t.value;save();draw()}else if(t.dataset.dq!=null){const i2=t.dataset.dq,rw=R.find(r=>String(r.i)===i2),v=Math.max(0,parseFloat(t.value)||0);DQ[i2]=v;try{localStorage.setItem('po_dq',JSON.stringify(DQ))}catch(x){}if(rw){const s0=stOf(rw);if(v>=rw.qty&&v>0&&s0!=='Short Close'){S[i2]='Dispatched';save()}else if(v<rw.qty&&s0==='Dispatched'){S[i2]='Ready';save()}}draw()}else if(t.dataset.nt!=null){NT[t.dataset.nt]=t.value;try{localStorage.setItem('po_nt',JSON.stringify(NT))}catch(x){}}else if(t.dataset.dl!=null){DLS[t.dataset.dl]=t.value;try{localStorage.setItem('po_dl',JSON.stringify(DLS))}catch(x){}draw()}};
+let pend=null;
+$('b').onclick=e=>{const ek=e.target.dataset.ed;if(ek){openEd(ek);return}const k=e.target.dataset.del;if(!k)return;if(pend!==k){pend=k;e.target.textContent='Sure?';return}pend=null;X=X.filter(x=>'x'+x.id!==k);saveX();const ix=R.findIndex(r=>r.i===k);if(ix>-1)R.splice(ix,1);refill();draw()};
+['q','fp','fj','fs','fo'].forEach(id=>$(id).oninput=draw);
+$('ex').onclick=()=>{const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','Price','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.pr,r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
+ const t=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+ saveFile('po-tracker.csv','\ufeff'+t)};
+const saveX=()=>{try{localStorage.setItem('po_x',JSON.stringify(X))}catch(e){}};
+$('add').onclick=()=>{$('ap').hidden=!$('ap').hidden};
+$('acn').onclick=()=>{$('ap').hidden=true};
+$('asv').onclick=()=>{
+ const po=$('apo').value.trim(),pd=$('apd').value,dl=$('adl').value,job=$('ajob').value.trim();
+ const ls=$('alines').value.split('\n').map(l=>l.trim()?l.split(/\t|\|/).map(s=>s.trim()):null).filter(Boolean);
+ if(!po||!pd||!ls.length||ls.some(p=>p.length<3||isNaN(parseFloat(p[2])))){$('amsg').textContent='Need PO no., PO date and lines (material, description, qty, rate).';return}
+ ls.forEach((p,k)=>{const x={id:Date.now()+'_'+k,po,pd,dl,job,mat:p[0],tx:p[1],qty:parseFloat(p[2]),pr:parseFloat((p[3]||'0').replace(/,/g,''))||0};X.push(x);R.push(mk(x))});
+ saveX();['apo','apd','adl','ajob','alines'].forEach(id=>$(id).value='');$('amsg').textContent='';$('ap').hidden=true;refill();draw()};
+let VIS=[],DLD=null;
+let NT={};try{NT=JSON.parse(localStorage.getItem('po_nt')||'{}')}catch(e){}
+let DQ={};try{DQ=JSON.parse(localStorage.getItem('po_dq')||'{}')}catch(e){}
+const dq=r=>+DQ[r.i]||0,bal=r=>r.qty-dq(r);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+function saveFile(name,data){try{const blob=new Blob([data],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){$('im').textContent='Could not save the file: '+e.message}}
+const cl=v=>String(v==null?'':v).replace(/[\u00a0\u807d]/g,' ').replace(/\s+/g,' ').trim();
+const p2=n=>String(n).padStart(2,'0');
+function pdate(v){if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+ const s=cl(v);let k=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);if(k)return k[3]+'-'+p2(k[2])+'-'+p2(k[1]);
+ k=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return k?k[1]+'-'+k[2]+'-'+k[3]:''}
+const KEYS=[['pd',/po\s*date/],['dl',/deliver|due/],['po',/^po(\s*(no|number|num))?\.?$/],['qty',/^(qty|quantity)/],['pr',/price|rate/],['mat',/material|item code|part/],['tx',/text|desc/],['job',/job|tracking/]];
+$('imp').onclick=()=>$('imf').click();
+$('imf').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('im');
+ if(!window.XLSX){m.textContent='Excel reader did not load. Check your internet and reload the page.';return}
+ try{
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true});
+  let C={po:1,mat:2,tx:3,qty:4,pr:5,pd:6,job:7},start=0;
+  for(let r=0;r<Math.min(rows.length,15);r++){const c={};rows[r].forEach((h,j)=>{const t=cl(h).toLowerCase();if(!t)return;for(const [k,re] of KEYS){if(c[k]===undefined&&re.test(t)){c[k]=j;break}}});
+   if(c.po!==undefined&&c.mat!==undefined&&c.qty!==undefined){C=c;start=r+1;break}}
+  const cnt={},inc={};R.forEach(r=>{const k=r.po+'|'+r.mat+'|'+r.qty;cnt[k]=(cnt[k]||0)+1});
+  let add=0,dup=0,bad=0;const today=todayStr();
+  rows.slice(start).forEach(row=>{
+   const po=cl(row[C.po]);if(!/^\d{6,}$/.test(po))return;
+   const mat=cl(row[C.mat]),qty=parseFloat(cl(row[C.qty]).replace(/,/g,''));
+   if(!mat||isNaN(qty)){bad++;return}
+   const k=po+'|'+mat+'|'+qty;inc[k]=(inc[k]||0)+1;if(inc[k]<=(cnt[k]||0)){dup++;return}
+   const x={id:Date.now()+'_'+add+'_'+Math.random().toString(36).slice(2,6),po,mat,tx:cl(row[C.tx]),qty,pr:parseFloat(cl(row[C.pr]).replace(/,/g,''))||0,job:cl(row[C.job]),pd:pdate(row[C.pd])||today,dl:C.dl!==undefined?pdate(row[C.dl]):''};
+   X.push(x);R.push(mk(x));add++});
+  saveX();refill();draw();
+  m.textContent='Imported '+add+' new lines'+(dup?', skipped '+dup+' already in tracker':'')+(bad?', ignored '+bad+' rows with missing material or qty':'')+'.';
+ }catch(err){m.textContent='Could not read this file: '+(err.message||err)}};
+$('tpl').onclick=()=>{if(!window.XLSX){$('im').textContent='Excel reader did not load.';return}
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Sr. NO','PO','Material','Text','Qty','Price','PO dates','JOB','Delivery date'],[1,'5191782444','1VYN401801-AEV','Support Tray 64 pin socket 3150A assly',7,1,'03.12.2026','RAL 7035','30.12.2026']]),'PO');
+ saveFile('po-import-template.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))};
+$('exx').onclick=()=>{if(!window.XLSX){$('im').textContent='Excel writer did not load. Reload the page.';return}
+ if(!VIS.length){$('im').textContent='Nothing to export. The table is empty.';return}
+ const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','Price','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.pr,r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'PO Tracker');
+ saveFile('po-tracker.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))};
+let ED={},DEL=[];try{ED=JSON.parse(localStorage.getItem('po_ed')||'{}')}catch(e){}
+try{DEL=JSON.parse(localStorage.getItem('po_del')||'[]')}catch(e){}
+const saveED=()=>{try{localStorage.setItem('po_ed',JSON.stringify(ED));localStorage.setItem('po_del',JSON.stringify(DEL))}catch(e){}};
+function applyEd(r,f){Object.assign(r,f);if(f.pd){const d=f.pd.split('-');r.dt=new Date(+d[0],d[1]-1,+d[2]);r.ds=d[2]+'-'+d[1]+'-'+d[0]}}
+R.forEach(r=>{const f=ED[r.i];if(f)applyEd(r,f)});
+for(let n=R.length-1;n>=0;n--)if(DEL.includes(String(R[n].i)))R.splice(n,1);
+refill();
+let EI=null,epend=false;
+function openEd(i){const r=R.find(x=>String(x.i)===String(i));if(!r)return;EI=String(i);epend=false;$('edl2').textContent='Delete line';
+ $('epo').value=r.po;$('emat').value=r.mat;$('eqty').value=r.qty;$('epr').value=r.pr;$('etx').value=r.tx;
+ $('epd').value=r.dt.getFullYear()+'-'+p2(r.dt.getMonth()+1)+'-'+p2(r.dt.getDate());$('edl').value=dlOf(r);$('ejob').value=r.job;$('eall').checked=false;$('emsg').textContent='';$('ep').hidden=false;$('ep').scrollIntoView({behavior:'smooth',block:'nearest'})}
+$('ecn').onclick=()=>{$('ep').hidden=true};
+$('esv').onclick=()=>{const r=R.find(x=>String(x.i)===EI);if(!r)return;
+ const f={po:$('epo').value.trim(),mat:$('emat').value.trim(),tx:$('etx').value.trim(),qty:parseFloat($('eqty').value),pr:parseFloat($('epr').value)||0,job:$('ejob').value.trim(),pd:$('epd').value};
+ if(!/^\d{6,}$/.test(f.po)||!f.mat||isNaN(f.qty)||!f.pd){$('emsg').textContent='Need a valid PO no., material, qty and PO date.';return}
+ const dl=$('edl').value,oldpo=r.po,targets=$('eall').checked?R.filter(x=>x.po===oldpo):[r];
+ targets.forEach(t=>{const g=t===r?f:{po:f.po,job:f.job,pd:f.pd};applyEd(t,g);DLS[t.i]=dl;
+  if(t.x){const xx=X.find(y=>'x'+y.id===String(t.i));if(xx)Object.assign(xx,g,{dl})}else{ED[t.i]=Object.assign(ED[t.i]||{},g)}});
+ saveED();saveX();try{localStorage.setItem('po_dl',JSON.stringify(DLS))}catch(e){}
+ $('ep').hidden=true;refill();draw()};
+$('edl2').onclick=()=>{if(!epend){epend=true;$('edl2').textContent='Sure? Click again';return}
+ const r=R.find(x=>String(x.i)===EI);if(!r)return;
+ if(r.x){X=X.filter(y=>'x'+y.id!==String(r.i));saveX()}else{DEL.push(String(r.i));saveED()}
+ R.splice(R.indexOf(r),1);$('ep').hidden=true;refill();draw()};
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function drawChart(){const mode=$('chm').value,M={};
+ VIS.forEach(r=>{const k=r.dt.getFullYear()+'-'+p2(r.dt.getMonth()+1),w=mode==='v'?(r.pr>1?r.pr:0):1,s=stOf(r),d=s==='Dispatched'?r.qty:Math.min(dq(r),r.qty),sc=s==='Short Close'?r.qty-d:0;
+  const m=M[k]||(M[k]={o:0,d:0,s:0});m.o+=r.qty*w;m.d+=d*w;m.s+=sc*w});
+ const ks=Object.keys(M).sort(),mx=Math.max(1,...ks.map(k=>M[k].o));
+ const fmt=n=>(mode==='v'?'₹':'')+Math.round(n).toLocaleString('en-IN');
+ const pcs=ks.map(k=>{const m=M[k],b=m.o-m.s;return b>0?Math.round(m.d/b*100):100});
+ $('chb').innerHTML=ks.length?ks.map((k,n)=>{const m=M[k],op=Math.max(0,m.o-m.d-m.s),a=k.split('-');
+  return `<div class="cr"><span class="cl">${MN[+a[1]-1]} ${a[0]}</span><div class="cbar"><i style="width:${m.d/mx*100}%;background:var(--ok)"></i><i style="width:${op/mx*100}%;background:var(--ac)"></i><i style="width:${m.s/mx*100}%;background:var(--mut)"></i></div><span class="cv"><b>${pcs[n]}%</b> ${fmt(m.d)} / ${fmt(m.o)}</span></div>`}).join('')+`<div class="lg"><s style="background:var(--ok)"></s>Dispatched<s style="background:var(--ac)"></s>Open balance<s style="background:var(--mut)"></s>Short closed</div>`:'<span class="m">No data for the current filter.</span>';
+ if(ks.length>1){const n=ks.length-1,x=pcs[n]-pcs[n-1],a=ks[n].split('-'),b=ks[n-1].split('-');$('chs').textContent='Latest month '+MN[+a[1]-1]+' '+a[0]+': '+pcs[n]+'% dispatched, '+(x>=0?'+':'')+x+' points vs '+MN[+b[1]-1]+' '+b[0]+' ('+pcs[n-1]+'%).'}else $('chs').textContent=mode==='v'?'Value mode skips lines with no real price (price 1 or blank).':'';
+ if(ks.length>1&&mode==='v')$('chs').textContent+=' Lines with no real price are skipped in value mode.'}
+$('chm').onchange=drawChart;
+document.querySelector('.bar').after($('im'));$('im').className='c';$('im').style.margin='0 0 10px';
+function loadX(){return window.XLSX?Promise.resolve():new Promise(ok=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=()=>ok();s.onerror=()=>ok();document.head.appendChild(s)})}
+$('asv').onclick=()=>{
+ const m=$('im'),hpo=$('apo').value.trim(),hpd=$('apd').value,hdl=$('adl').value,hjob=$('ajob').value.trim();
+ const lines=$('alines').value.split('\n').map(l=>l.split(/\t|\|/).map(cl)).filter(a=>a.some(Boolean));
+ if(!lines.length){$('amsg').textContent='Paste the Excel rows first.';return}
+ const clp=v=>String(v||'').replace(/\.0+$/,'').replace(/\s/g,''),isPO=v=>/^\d{10}$/.test(clp(v)),ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+ const ex={};R.forEach(r=>{(ex[r.po+'|'+r.mat]=ex[r.po+'|'+r.mat]||[]).push(r)});
+ const seen={};let add=0,upd=0,same=0,bad=0,skip=0;
+ lines.forEach(a=>{
+  const j=a.findIndex((v,n)=>n<3&&isPO(v));let o;
+  if(j>=0)o={po:clp(a[j]),mat:a[j+1]||'',tx:a[j+2]||'',qty:a[j+3],pr:a[j+4],pd:a[j+5],job:a[j+6]||'',dl:a[j+7]||''};
+  else if(hpo&&a.length>=3)o={po:hpo,mat:a[0],tx:a[1],qty:a[2],pr:a[3],pd:'',job:'',dl:''};
+  else{skip++;return}
+  const qty=parseFloat(String(o.qty||'').replace(/,/g,'')),pr=parseFloat(String(o.pr||'').replace(/,/g,''))||0;
+  if(!o.mat||isNaN(qty)){bad++;return}
+  const pdv=pdate(o.pd)||hpd,dlv=pdate(o.dl)||hdl,job=o.job||hjob,k=o.po+'|'+o.mat,n=seen[k]||0;seen[k]=n+1;
+  const r=(ex[k]||[])[n];
+  if(r){const g={};if(o.tx&&o.tx!==r.tx)g.tx=o.tx;if(qty!==r.qty)g.qty=qty;if(pr>0&&pr!==r.pr)g.pr=pr;if(job&&job!==r.job)g.job=job;if(pdv&&pdv!==ymd(r.dt))g.pd=pdv;
+   const dch=!!dlv&&dlv!==dlOf(r);
+   if(!Object.keys(g).length&&!dch){same++;return}
+   applyEd(r,g);if(dch)DLS[r.i]=dlv;
+   if(r.x){const xx=X.find(y=>'x'+y.id===String(r.i));if(xx)Object.assign(xx,g,dch?{dl:dlv}:{})}else ED[r.i]=Object.assign(ED[r.i]||{},g);
+   upd++}
+  else{const x={id:Date.now()+'_'+add+'_'+Math.random().toString(36).slice(2,6),po:o.po,mat:o.mat,tx:o.tx,qty,pr,job,pd:pdv||todayStr(),dl:dlv};X.push(x);R.push(mk(x));add++}});
+ if(!add&&!upd&&!same){$('amsg').textContent='No usable rows found. Each row needs a 10 digit PO number, material and qty.';return}
+ saveX();saveED();try{localStorage.setItem('po_dl',JSON.stringify(DLS))}catch(e){}
+ ['apo','apd','adl','ajob','alines'].forEach(id=>$(id).value='');$('amsg').textContent='';$('ap').hidden=true;refill();draw();
+ m.textContent='Added '+add+' new lines, updated '+upd+', unchanged '+same+(bad?', ignored '+bad+' with missing material or qty':'')+(skip?', skipped '+skip+' rows without a PO number (header rows are skipped)':'')+'.';
+ window.scrollTo({top:0,behavior:'smooth'})};
+$('imf').onchange=async e=>{
+ const f=e.target.files[0],m=$('im');if(!f)return;
+ m.textContent='Reading '+f.name+' ...';
+ try{
+  const buf=await f.arrayBuffer();e.target.value='';
+  await loadX();if(!window.XLSX){m.textContent='The Excel reader could not load. Check your internet connection and reload the page.';return}
+  const wb=XLSX.read(buf,{type:'array',cellDates:true});
+  const cnt={},inc={};R.forEach(r=>{const k=r.po+'|'+r.mat+'|'+r.qty;cnt[k]=(cnt[k]||0)+1});
+  let add=0,dup=0,bad=0,found=0;const today=todayStr();
+  wb.SheetNames.forEach(sn=>{
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+   let C=null,start=0;
+   for(let r=0;r<Math.min(rows.length,20)&&!C;r++){const c={};(rows[r]||[]).forEach((h,j)=>{const t=cl(h).toLowerCase();if(!t)return;for(const [k,re] of KEYS){if(c[k]===undefined&&re.test(t)){c[k]=j;break}}});
+    if(c.po!==undefined&&c.mat!==undefined&&c.qty!==undefined){C=c;start=r+1}}
+   if(!C){for(let r=0;r<Math.min(rows.length,50)&&!C;r++){const j=(rows[r]||[]).findIndex(v=>/^\d{10}$/.test(cl(v).replace(/\.0+$/,'')));if(j>=0){C={po:j,mat:j+1,tx:j+2,qty:j+3,pr:j+4,pd:j+5,job:j+6};start=r}}}
+   if(!C)return;
+   rows.slice(start).forEach(row=>{
+    const po=cl(row[C.po]).replace(/\.0+$/,'').replace(/\s/g,'');if(!/^\d{6,}$/.test(po))return;found++;
+    const mat=cl(row[C.mat]),qty=parseFloat(cl(row[C.qty]).replace(/,/g,''));
+    if(!mat||isNaN(qty)){bad++;return}
+    const k=po+'|'+mat+'|'+qty;inc[k]=(inc[k]||0)+1;if(inc[k]<=(cnt[k]||0)){dup++;return}
+    const x={id:Date.now()+'_'+add+'_'+Math.random().toString(36).slice(2,6),po,mat,tx:cl(row[C.tx]),qty,pr:parseFloat(cl(row[C.pr]).replace(/,/g,''))||0,job:cl(row[C.job]),pd:pdate(row[C.pd])||today,dl:C.dl!==undefined?pdate(row[C.dl]):''};
+    X.push(x);R.push(mk(x));add++})});
+  saveX();refill();draw();
+  m.textContent=found?('Found '+found+' lines with a PO number. Added '+add+', skipped '+dup+' already in the tracker'+(bad?', ignored '+bad+' with missing material or qty':'')+'.'+(add===0&&dup>0?' Everything in this file is already in the tracker.':'')):'No lines with a PO number (6 or more digits) were found in this file. Check that the PO column holds the PO number.';
+  window.scrollTo({top:0,behavior:'smooth'});
+ }catch(err){m.textContent='Could not read this file: '+(err.message||err)}};
+draw();
+})();
+</script></body></html>
