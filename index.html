@@ -30,7 +30,7 @@ tr.done td{opacity:.55}tr.sc td{opacity:.55;text-decoration:line-through}
 <input id="q" placeholder="Search PO / material / description">
 <select id="fp"></select><select id="fj"></select><select id="fs"></select>
 <label class="m" style="align-self:center"><input type="checkbox" id="fo"> Overdue only</label>
-<button id="add">+ Add PO</button><button id="imp">Import Excel</button><input type="file" id="imf" accept=".xlsx,.xls,.csv" hidden><button id="tpl">Excel template</button><button id="ex">Export CSV</button><button id="exx">Export Excel</button><button id="gh">GitHub sync</button><span id="sy" class="m" style="align-self:center"></span>
+<button id="add">+ Add PO</button><button id="imp">Import Excel</button><input type="file" id="imf" accept=".xlsx,.xls,.csv" hidden><button id="tpl">Excel template</button><button id="ex">Export CSV</button><button id="exx">Export Excel</button><button id="bkp">Download data.json</button><button id="gh">GitHub sync</button><span id="sy" class="m" style="align-self:center"></span>
 </div>
 <div class="c" id="gp" hidden style="margin-bottom:10px"><b style="font-size:15px">GitHub sync (data is saved in a file in your repo)</b>
 <div class="bar" style="margin-top:8px"><label class="m">Owner <input id="gho" placeholder="username or org"></label><label class="m">Repo <input id="ghr" placeholder="repo name"></label><label class="m">Branch <input id="ghb" value="main"></label><label class="m">File <input id="ghp" value="data.json"></label></div>
@@ -55,7 +55,7 @@ tr.done td{opacity:.55}tr.sc td{opacity:.55;text-decoration:line-through}
 <script>
 (function(){
 const KEYS=['st','x','dl','nt','dq','ed','del'];
-let GH=null,sha=null,dirty=false,busy=false,canPush=false,timer=null,SYNCING=false,again=false;
+let siteMode=false,GH=null,sha=null,dirty=false,busy=false,canPush=false,timer=null,SYNCING=false,again=false;
 try{GH=JSON.parse(localStorage.getItem('po_gh')||'null')}catch(e){}
 const $=id=>document.getElementById(id);
 const say=(t,bad)=>{const e=$('sy');if(e){e.textContent=t;e.style.color=bad?'var(--bad)':''}};
@@ -69,7 +69,9 @@ const _si=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){_si.call(this,k,v);if(!SYNCING&&/^po_(st|x|dl|nt|dq|ed|del)$/.test(k))sched()};
 async function get(){const u=api()+'?ref='+encodeURIComponent(GH.b)+'&t='+Date.now();const c=new AbortController(),to=setTimeout(()=>c.abort(),8000);try{return await fetch(u,{headers:hdr(),cache:'no-store',signal:c.signal})}finally{clearTimeout(to)}}
 async function pull(){
- if(!GH){say('Local only (not synced). Use GitHub sync to save data in your repo.');return}
+ if(!GH){
+  try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const o=await r.json();if(o&&o.v){apply(o);siteMode=true;say('Showing data.json from this site (view only). Add a token in GitHub sync to save changes.');return}}}catch(e){}
+  say('Local only (not synced). Use GitHub sync to save data in your repo.');return}
  say('Loading from GitHub...');
  try{
   const r=await get();
@@ -82,7 +84,7 @@ async function pull(){
  }catch(e){canPush=false;say('Could not reach GitHub ('+(e.name==='AbortError'?'timeout':e.message)+'). Using the local copy, NOT saving. Reload to retry.',true)}
 }
 function sched(){
- if(!GH)return;
+ if(!GH){if(siteMode)say('View only: changes are NOT saved. Add a token in GitHub sync.',true);return}
  if(!GH.t){say('View only: changes are NOT saved to GitHub. Add a token in GitHub sync.',true);return}
  if(!canPush){say('Not connected to GitHub: changes stay in this browser only. Reload to retry.',true);return}
  dirty=true;say('Unsaved changes...');clearTimeout(timer);timer=setTimeout(push,1500)}
@@ -329,7 +331,7 @@ let NT={};try{NT=JSON.parse(localStorage.getItem('po_nt')||'{}')}catch(e){}
 let DQ={};try{DQ=JSON.parse(localStorage.getItem('po_dq')||'{}')}catch(e){}
 const dq=r=>+DQ[r.i]||0,bal=r=>r.qty-dq(r);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-function saveFile(name,data){try{const blob=new Blob([data],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){$('im').textContent='Could not save the file: '+e.message}}
+function saveFile(name,data){try{const blob=new Blob([data],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':name.endsWith('.json')?'application/json':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){$('im').textContent='Could not save the file: '+e.message}}
 const cl=v=>String(v==null?'':v).replace(/[\u00a0\u807d]/g,' ').replace(/\s+/g,' ').trim();
 const p2=n=>String(n).padStart(2,'0');
 function pdate(v){if(v instanceof Date&&!isNaN(v)){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
@@ -401,6 +403,7 @@ function drawChart(){const mode=$('chm').value,M={};
   return `<div class="cr"><span class="cl">${MN[+a[1]-1]} ${a[0]}</span><div class="cbar"><i style="width:${m.d/mx*100}%;background:var(--ok)"></i><i style="width:${op/mx*100}%;background:var(--ac)"></i><i style="width:${m.s/mx*100}%;background:var(--mut)"></i></div><span class="cv"><b>${pcs[n]}%</b> ${fmt(m.d)} / ${fmt(m.o)}</span></div>`}).join('')+`<div class="lg"><s style="background:var(--ok)"></s>Dispatched<s style="background:var(--ac)"></s>Open balance<s style="background:var(--mut)"></s>Short closed</div>`:'<span class="m">No data for the current filter.</span>';
  if(ks.length>1){const n=ks.length-1,x=pcs[n]-pcs[n-1],a=ks[n].split('-'),b=ks[n-1].split('-');$('chs').textContent='Latest month '+MN[+a[1]-1]+' '+a[0]+': '+pcs[n]+'% dispatched, '+(x>=0?'+':'')+x+' points vs '+MN[+b[1]-1]+' '+b[0]+' ('+pcs[n-1]+'%).'}else $('chs').textContent=mode==='v'?'Value mode skips lines with no real price (price 1 or blank).':'';
  if(ks.length>1&&mode==='v')$('chs').textContent+=' Lines with no real price are skipped in value mode.'}
+$('bkp').onclick=()=>{const o={v:1,saved:new Date().toISOString()};['st','x','dl','nt','dq','ed','del'].forEach(k=>{try{const v=localStorage.getItem('po_'+k);if(v!==null)o[k]=JSON.parse(v)}catch(e){}});saveFile('data.json',JSON.stringify(o,null,1))};
 $('chm').onchange=drawChart;
 document.querySelector('.bar').after($('im'));$('im').className='c';$('im').style.margin='0 0 10px';
 function loadX(){return window.XLSX?Promise.resolve():new Promise(ok=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=()=>ok();s.onerror=()=>ok();document.head.appendChild(s)})}
