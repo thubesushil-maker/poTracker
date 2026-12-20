@@ -296,7 +296,7 @@ const fill=(el,all,vals)=>el.innerHTML=`<option value="">${all}</option>`+vals.m
 const uniq=k=>[...new Set(R.map(r=>r[k]))].filter(Boolean).sort();
 fill($('fs'),'All status',ST);
 function refill(){const a=$('fp').value,b=$('fj').value;fill($('fp'),'All POs',uniq('po'));fill($('fj'),'All jobs',uniq('job'));$('fp').value=a;$('fj').value=b}refill();
-const COLS=[['po','PO'],['mat','Material'],['tx','Description'],['qty','Qty'],['dq','Disp. qty'],['bal','Balance'],['pr','Price'],['dt','PO date'],['dl','Delivery'],['job','Job'],['st','Status'],['note','Note']];
+const COLS=[['po','PO'],['mat','Material'],['tx','Description'],['qty','Qty'],['dq','Disp. qty'],['bal','Balance'],['dt','PO date'],['dl','Delivery'],['job','Job'],['st','Status'],['note','Note']];
 let sk='dt',sd=1;
 $('h').innerHTML=COLS.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('');
 $('h').onclick=e=>{const k=e.target.dataset.k;if(!k)return;sd=sk===k?-sd:1;sk=k;draw()};
@@ -305,16 +305,16 @@ function draw(){
  let L=R.filter(r=>(!q||(r.po+r.mat+r.tx+r.job+(NT[r.i]||'')).toLowerCase().includes(q))&&(!fp||r.po===fp)&&(!fj||r.job===fj)&&(!fs||stOf(r)===fs)&&(!fo||od(r)));
  const g=r=>sk==='st'?stOf(r):sk==='dl'?dlOf(r):sk==='dq'?dq(r):sk==='bal'?bal(r):sk==='note'?(NT[r.i]||''):r[sk];
  L.sort((a,b)=>{const x=g(a),y=g(b);return (x>y?1:x<y?-1:0)*sd});
- VIS=L;drawChart();$('ex').textContent='Export CSV ('+L.length+')';$('exx').textContent='Export Excel ('+L.length+')';$('b').innerHTML=L.map(r=>{const s=stOf(r);return`<tr class="${s==='Dispatched'?'done':s==='Short Close'?'sc':''}"><td><button data-ed="${r.i}" title="Edit PO line">✎</button> ${esc(r.po)}</td><td>${esc(r.mat)}</td><td>${esc(r.tx)}</td><td class="n">${r.qty}</td><td><input class="dq" type="number" min="0" step="any" data-dq="${r.i}" value="${dq(r)||''}" placeholder="0"></td><td class="n"><b>${bal(r)}</b></td><td class="n">${r.pr>1?r.pr.toLocaleString('en-IN'):'—'}</td><td>${r.ds}</td><td class="${od(r)?'od':''}"><input type="date" data-dl="${r.i}" value="${dlOf(r)}">${od(r)?'<br>overdue':''}</td><td>${esc(r.job)||'—'}</td><td><select data-i="${r.i}">${ST.map(x=>`<option${x===s?' selected':''}>${x}</option>`).join('')}</select>${r.x?` <button data-del="${r.i}">✕</button>`:''}</td><td><input class="nt" data-nt="${r.i}" value="${esc(NT[r.i]||'')}" placeholder="Note" maxlength="120"></td></tr>`}).join('');
+ VIS=L;drawChart();$('ex').textContent='Export CSV ('+L.length+')';$('exx').textContent='Export Excel ('+L.length+')';$('b').innerHTML=L.map(r=>{const s=stOf(r);return`<tr class="${s==='Dispatched'?'done':s==='Short Close'?'sc':''}"><td><button data-ed="${r.i}" title="Edit PO line">✎</button> ${esc(r.po)}</td><td>${esc(r.mat)}</td><td>${esc(r.tx)}</td><td class="n">${r.qty}</td><td><input class="dq" type="number" min="0" step="any" data-dq="${r.i}" value="${dq(r)||''}" placeholder="0"></td><td class="n"><b>${bal(r)}</b></td><td>${r.ds}</td><td class="${od(r)?'od':''}"><input type="date" data-dl="${r.i}" value="${dlOf(r)}">${od(r)?'<br>overdue':''}</td><td>${esc(r.job)||'—'}</td><td><select data-i="${r.i}">${ST.map(x=>`<option${x===s?' selected':''}>${x}</option>`).join('')}</select>${r.x?` <button data-del="${r.i}">✕</button>`:''}</td><td><input class="nt" data-nt="${r.i}" value="${esc(NT[r.i]||'')}" placeholder="Note" maxlength="120"></td></tr>`}).join('');
  const c=ST.map(s=>R.filter(r=>stOf(r)===s).length),o=R.filter(od).length;
  $('cards').innerHTML=`<div class="c"><b>${R.length}</b><span>Total lines</span></div>`+ST.map((s,i)=>`<div class="c"><b>${c[i]}</b><span>${s}</span></div>`).join('')+`<div class="c"><b class="${o?'od':''}">${o}</b><span>Overdue</span></div>`+`<div class="c"><b>${R.filter(r=>stOf(r)!=='Short Close').reduce((a,r)=>a+Math.max(0,bal(r)),0)}</b><span>Balance qty</span></div>`;
- $('ft').textContent=`Showing ${L.length} of ${R.length} lines. Price "—" means price not entered in PO. Status is saved in this browser. Overdue = delivery date passed (compared with today) and not Dispatched; set the delivery date in the Delivery column.`;
+ $('ft').textContent=`Showing ${L.length} of ${R.length} lines. Status is saved in this browser. Overdue = delivery date passed (compared with today) and not Dispatched; set the delivery date in the Delivery column.`;
 }
 $('b').onchange=e=>{const t=e.target,i=t.dataset.i;if(i!=null){S[i]=t.value;save();draw()}else if(t.dataset.dq!=null){const i2=t.dataset.dq,rw=R.find(r=>String(r.i)===i2),v=Math.max(0,parseFloat(t.value)||0);DQ[i2]=v;try{localStorage.setItem('po_dq',JSON.stringify(DQ))}catch(x){}if(rw){const s0=stOf(rw);if(v>=rw.qty&&v>0&&s0!=='Short Close'){S[i2]='Dispatched';save()}else if(v<rw.qty&&s0==='Dispatched'){S[i2]='Ready';save()}}draw()}else if(t.dataset.nt!=null){NT[t.dataset.nt]=t.value;try{localStorage.setItem('po_nt',JSON.stringify(NT))}catch(x){}}else if(t.dataset.dl!=null){DLS[t.dataset.dl]=t.value;try{localStorage.setItem('po_dl',JSON.stringify(DLS))}catch(x){}draw()}};
 let pend=null;
 $('b').onclick=e=>{const ek=e.target.dataset.ed;if(ek){openEd(ek);return}const k=e.target.dataset.del;if(!k)return;if(pend!==k){pend=k;e.target.textContent='Sure?';return}pend=null;X=X.filter(x=>'x'+x.id!==k);saveX();const ix=R.findIndex(r=>r.i===k);if(ix>-1)R.splice(ix,1);refill();draw()};
 ['q','fp','fj','fs','fo'].forEach(id=>$(id).oninput=draw);
-$('ex').onclick=()=>{const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','Price','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.pr,r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
+$('ex').onclick=()=>{const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
  const t=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
  saveFile('po-tracker.csv','\ufeff'+t)};
 const saveX=()=>{try{localStorage.setItem('po_x',JSON.stringify(X))}catch(e){}};
@@ -365,7 +365,7 @@ $('tpl').onclick=()=>{if(!window.XLSX){$('im').textContent='Excel reader did not
  saveFile('po-import-template.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))};
 $('exx').onclick=()=>{if(!window.XLSX){$('im').textContent='Excel writer did not load. Reload the page.';return}
  if(!VIS.length){$('im').textContent='Nothing to export. The table is empty.';return}
- const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','Price','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.pr,r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
+ const rows=[['PO','Material','Description','Qty','Disp. qty','Balance','PO date','Delivery','Job','Status','Note'],...VIS.map(r=>[r.po,r.mat,r.tx,r.qty,dq(r),bal(r),r.ds,dlOf(r),r.job,stOf(r),NT[r.i]||''])];
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'PO Tracker');
  saveFile('po-tracker.xlsx',new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})))};
 let ED={},DEL=[];try{ED=JSON.parse(localStorage.getItem('po_ed')||'{}')}catch(e){}
