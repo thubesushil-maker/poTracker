@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-23T12:18:29.092Z",
+ "saved": "2026-12-23T12:18:31.483Z",
  "st": {
   "0": "Laser",
   "1": "Laser",
@@ -102,7 +102,7 @@
   "97": "Dispatched",
   "98": "Dispatched",
   "99": "Short Close",
-  "100": "Ready",
+  "100": "Dispatched",
   "101": "Dispatched",
   "102": "Dispatched",
   "103": "Dispatched",
