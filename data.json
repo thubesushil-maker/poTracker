@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-24T13:01:01.899Z",
+ "saved": "2026-12-24T13:01:03.769Z",
  "st": {
   "0": "Laser",
   "1": "Laser",
@@ -63,7 +63,7 @@
   "58": "Welding",
   "59": "Dispatched",
   "60": "In Production",
-  "61": "Ready",
+  "61": "Dispatched",
   "62": "Ready",
   "63": "Ready",
   "64": "Welding",
