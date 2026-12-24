@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-24T13:03:27.689Z",
+ "saved": "2026-12-24T13:03:31.439Z",
  "st": {
   "0": "Laser",
   "1": "Dispatched",
@@ -69,7 +69,7 @@
   "64": "Welding",
   "65": "Ready",
   "66": "Dispatched",
-  "67": "Powder Coating",
+  "67": "Ready",
   "68": "Dispatched",
   "69": "Short Close",
   "70": "Dispatched",
