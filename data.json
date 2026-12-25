@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-25T04:45:27.190Z",
+ "saved": "2026-12-25T04:45:45.151Z",
  "st": {
   "0": "Powder Coating",
   "1": "Dispatched",
@@ -523,6 +523,7 @@
   "131": "drg req",
   "135": "P.O TO KH",
   "136": "P.O TO KH",
+  "138": "STOCK CHECK",
   "141": "P.O TO KH",
   "143": "P.O TO KH",
   "144": "P.O TO KH",
