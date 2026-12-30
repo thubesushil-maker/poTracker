@@ -1,6 +1,6 @@
 {
  "v": 1,
- "saved": "2026-12-30T06:02:49.531Z",
+ "saved": "2026-12-30T06:03:43.434Z",
  "st": {
   "0": "Powder Coating",
   "1": "Dispatched",
@@ -470,6 +470,17 @@
    "job": "ASSLY",
    "pd": "2026-12-23",
    "dl": "2027-01-23"
+  },
+  {
+   "id": "1798610621932_0_ysqp",
+   "po": "5191788238",
+   "mat": "YN1V407106-AFL",
+   "tx": "Complete Assembly Template Linear to Rot",
+   "qty": 28,
+   "pr": 1,
+   "job": "PLATING",
+   "pd": "2026-12-28",
+   "dl": "2027-01-28"
   }
  ],
  "dl": {
